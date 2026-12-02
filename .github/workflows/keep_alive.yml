@@ -2,7 +2,7 @@ name: Keep All 5 Streamlit Portfolio Apps Awake
 
 on:
   schedule:
-    # Runs every 12 hours (at 00:00 and 12:00 UTC)
+    # Runs every 12 hours (00:00 and 12:00 UTC)
     - cron: "0 */12 * * *"
   workflow_dispatch:
 
@@ -13,20 +13,21 @@ jobs:
       fail-fast: false
       matrix:
         app_url:
-          - "https://documind-ai-rag-assistant.streamlit.app"
-          - "https://demandcast-demand-forecasting.streamlit.app"
-          - "https://radiasense-diagnostic-imaging.streamlit.app"
-          - "https://YOUR-FIRST-APP-URL.streamlit.app"
-          - "https://YOUR-SECOND-APP-URL.streamlit.app"
+          - "https://demandcast-demand-forecasting.streamlit.app/"
+          - "https://documind-ai-rag-assistant.streamlit.app/"
+          - "https://pricepulse-dynamic-pricing.streamlit.app/"
+          - "https://radiasense-diagnostic-imaging.streamlit.app/"
+          - "https://sentinelguard-fraud-intelligence.streamlit.app/"
 
     steps:
       - name: Wake up ${{ matrix.app_url }}
         run: |
           for i in 1 2 3; do
-            STATUS=$(curl -s -L -o /dev/null -w "%{http_code}" "${{ matrix.app_url }}")
+            STATUS=$(curl -s -L -o /dev/null -w "%{http_code}" "${{ matrix.app_url }}" || echo "000")
             echo "Attempt $i for ${{ matrix.app_url }} -> HTTP $STATUS"
             if [ "$STATUS" -eq 200 ]; then
               exit 0
             fi
             sleep 15
           done
+          echo "Finished ping attempts for ${{ matrix.app_url }}"
