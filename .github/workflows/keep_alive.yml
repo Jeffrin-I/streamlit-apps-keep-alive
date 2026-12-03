@@ -2,8 +2,8 @@ name: Keep All 5 Streamlit Portfolio Apps Awake
 
 on:
   schedule:
-    # Runs every 6 hours so apps never reach sleep timeout
-    - cron: "0 */6 * * *"
+    # Runs every 4 hours at minute 17 (avoids top-of-hour GitHub Actions queue delays)
+    - cron: "17 */4 * * *"
   workflow_dispatch:
 
 jobs:
@@ -20,7 +20,7 @@ jobs:
           pip install playwright
           playwright install chromium
 
-      - name: Open & wake all 5 Streamlit apps in real browser
+      - name: Wake & verify all 5 Streamlit apps
         run: |
           python - << 'EOF'
           from playwright.sync_api import sync_playwright
@@ -35,20 +35,26 @@ jobs:
 
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
-              page = browser.new_page()
+              context = browser.new_context(viewport={"width": 1280, "height": 800})
+              page = context.new_page()
+
               for url in URLS:
-                  print(f"Visiting {url} ...")
-                  page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                  print(f"Checking {url} ...")
+                  page.goto(url, wait_until="domcontentloaded", timeout=90000)
                   page.wait_for_timeout(5000)
 
-                  # Click Streamlit's wake-up button if the app is sleeping
                   wake_btn = page.get_by_role("button", name="Yes, get this app back up!")
                   if wake_btn.count() > 0:
-                      print(f"App was sleeping — clicking wake button for {url}")
+                      print(f"Sleeping — clicking wake button for {url}")
                       wake_btn.first.click()
-                      page.wait_for_timeout(20000)
-                  else:
-                      print(f"App is already awake: {url}")
-                      page.wait_for_timeout(5000)
+
+                  # Wait up to 90s for the actual Streamlit app container to finish booting
+                  try:
+                      page.wait_for_selector('[data-testid="stAppViewContainer"]', timeout=90000)
+                      page.wait_for_timeout(8000)
+                      print(f"AWAKE & VERIFIED: {url}")
+                  except Exception as e:
+                      print(f"Still booting or timed out for {url}: {e}")
+
               browser.close()
           EOF
