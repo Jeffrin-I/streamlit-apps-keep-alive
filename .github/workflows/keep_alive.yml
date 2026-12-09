@@ -2,8 +2,7 @@ name: Keep All 5 Streamlit Portfolio Apps Awake
 
 on:
   schedule:
-    # Runs every 4 hours at minute 17 (avoids top-of-hour GitHub Actions queue delays)
-    - cron: "17 */4 * * *"
+    - cron: "23 */2 * * *"
   workflow_dispatch:
 
 jobs:
@@ -34,27 +33,33 @@ jobs:
           ]
 
           with sync_playwright() as p:
-              browser = p.chromium.launch(headless=True)
-              context = browser.new_context(viewport={"width": 1280, "height": 800})
+              browser = p.chromium.launch(
+                  headless=True,
+                  args=["--disable-blink-features=AutomationControlled"]
+              )
+              context = browser.new_context(
+                  viewport={"width": 1280, "height": 800},
+                  user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+              )
               page = context.new_page()
+              page.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
 
               for url in URLS:
                   print(f"Checking {url} ...")
-                  page.goto(url, wait_until="domcontentloaded", timeout=90000)
-                  page.wait_for_timeout(5000)
+                  page.goto(url, wait_until="networkidle", timeout=90000)
+                  page.wait_for_timeout(4000)
 
                   wake_btn = page.get_by_role("button", name="Yes, get this app back up!")
                   if wake_btn.count() > 0:
                       print(f"Sleeping — clicking wake button for {url}")
                       wake_btn.first.click()
 
-                  # Wait up to 90s for the actual Streamlit app container to finish booting
                   try:
                       page.wait_for_selector('[data-testid="stAppViewContainer"]', timeout=90000)
-                      page.wait_for_timeout(8000)
+                      page.wait_for_timeout(10000)
                       print(f"AWAKE & VERIFIED: {url}")
                   except Exception as e:
-                      print(f"Still booting or timed out for {url}: {e}")
+                      print(f"Timed out for {url}: {e}")
 
               browser.close()
           EOF
